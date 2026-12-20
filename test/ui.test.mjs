@@ -204,3 +204,13 @@ test("Desktop switches languages instantly without another usage request", async
   assert.match(body(), /2 小时后重置/);
   assert.deepEqual(host.calls, [["quota", "view"]]);
 });
+
+test("every RPC view is JSON-safe even without a reset period", () => {
+  for (const locale of ["en", "zh"]) {
+    for (const data of [null, readings, { cursor: { switching: true } },
+      { copilot: { error: "offline" } }, { openai: { disconnected: true } }]) {
+      const output = buildView(data, now, 1, "demo", false, locale);
+      assert.deepEqual(JSON.parse(JSON.stringify(output)), output);
+    }
+  }
+});

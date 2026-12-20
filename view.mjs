@@ -55,7 +55,7 @@ function meter(key, reading, now, en) {
     terminalTitle: [TITLES[key], period, resetHint].filter(Boolean).join(" · "),
     // Multi-window providers label each bar by its window; others by the provider.
     label: en ? (period || TITLES[key]) : period ? (period.endsWith("额度") ? period : `${period}额度`) : TITLES[key],
-    period,
+    period: period ?? "",
     countdown,
     resetHint,
     percent,
