@@ -1,6 +1,6 @@
 id = "quota-sidebar"
 name = "Quota Sidebar"
-version = "0.1.0"
+version = "0.2.0"
 contract = "1.22"
 entry = "init.js"
 description = "Remaining Copilot, Cursor and OpenAI quota in the sidebar"
@@ -8,3 +8,9 @@ capabilities = ["server-rpc"]
 
 [[stores]]
 name = "open"
+
+[[stores]]
+name = "show-names"
+
+[[stores]]
+name = "language"

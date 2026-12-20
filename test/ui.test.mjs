@@ -66,7 +66,7 @@ function windowPlugin(task) {
     },
   });
   const modules = { "@opencode/plugin": { defineWindow: define => define }, "@opencode/ui": ui };
-  for (const name of ["style", "init"]) {
+  for (const name of ["style", "accounts", "init"]) {
     const module = { exports: {} };
     const require = key => { assert(Object.hasOwn(modules, key), key); return modules[key] };
     const source = readFileSync(new URL(`../gui/${name}.js`, import.meta.url), "utf8");
@@ -85,12 +85,15 @@ function height({ kind, props: p, children }) {
 }
 
 async function desktop(snapshot = view(readings)) {
-  let event, slot, command, open = true, version = 0;
+  let event, slot, version = 0, languageChanged, locale = "en";
+  const store = new Map();
+  const commands = new Map();
   let reply = () => ({ ok: true, json: { output: snapshot } });
   const calls = [];
   const services = {
     Server: {
       OnEvent: key => {
+        if (key === "rpc.quota.accounts") return { Connect() {} };
         assert.equal(key, "rpc.quota.updated");
         return { Connect: fn => { event = fn } };
       },
@@ -100,28 +103,36 @@ async function desktop(snapshot = view(readings)) {
         return reply();
       },
     },
+    App: { Locale: () => locale, LocaleChanged: { Connect: fn => { languageChanged = fn; } } },
+    Toast: { Success() {}, Error() {} },
     Store: {
-      Value: key => {
-        assert.equal(key, "open");
-        return { Get: () => open, Set: v => { open = v; version++ }, Version: () => version };
+      Value: (key, initial) => {
+        store.set(key, initial);
+        return { Get: () => store.get(key), Set: v => { store.set(key, v); version++; }, Version: () => version };
       },
     },
   };
   windowPlugin({ spawn: fn => Promise.resolve().then(fn), delay() {} })({
     GetService: name => services[name],
     AddSlot: value => { slot = value },
-    AddCommand: value => { command = value },
+    AddDialog() {},
+    AddCommand: value => {
+      commands.set(value.slash.name, value);
+      return { Withdraw: () => { commands.delete(value.slash.name); } };
+    },
     CreateSignal: () => ({ Version: () => version, Fire: () => { version++ } }),
   });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(slot.at, "sidebar.section");
-  assert.equal(command.slash.name, "quota");
+  assert.ok(commands.has("quota"));
   const render = () => slot.render({ Memo: (_key, _version, render) => render() });
   return {
     render, calls,
     cards: () => Array.from(render().children).filter(c => c.props.key?.startsWith("quota-card-")),
     send: data => event({ data }),
-    refresh: command.run,
+    refresh: commands.get("quota").run,
+    language: code => commands.get("quota-language").run(code),
+    setHost: code => { locale = code; languageChanged(code); },
     respond: fn => { reply = fn },
   };
 }
@@ -172,4 +183,24 @@ test("a pre-restart RPC response cannot overwrite the new service view", async (
   });
   await host.refresh();
   assert.deepEqual(host.cards().map(c => c.props.key), ["quota-card-cursor", "quota-card-openai"]);
+});
+
+test("Desktop switches languages instantly without another usage request", async () => {
+  const data = { ...view(readings), zh: buildView(readings, now, 1, "a", false, "zh") };
+  const host = await desktop(data);
+  const body = () => JSON.stringify(host.render());
+  assert.match(body(), /Resets in 2h/);
+  host.setHost("zh-CN");
+  assert.match(body(), /2 小时后重置/);
+  host.language("en");
+  assert.doesNotMatch(body(), /[\u4e00-\u9fff]/);
+  host.setHost("zh");
+  assert.match(body(), /Resets in 2h/);
+  host.language("auto");
+  assert.match(body(), /2 小时后重置/);
+  host.setHost("de-DE");
+  assert.match(body(), /Resets in 2h/);
+  host.language("zh");
+  assert.match(body(), /2 小时后重置/);
+  assert.deepEqual(host.calls, [["quota", "view"]]);
 });

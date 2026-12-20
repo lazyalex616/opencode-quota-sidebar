@@ -1,6 +1,6 @@
 {
   "name": "@doomsday616/opencode-quota-sidebar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Remaining GitHub Copilot, Cursor and Codex quota in the OpenCode 2 terminal and Desktop sidebar",
   "license": "MIT",
   "type": "module",
@@ -21,17 +21,20 @@
     "./gui-experimental": "./gui/plugin.toml"
   },
   "files": [
-    "server.js",
-    "rpc.js",
-    "tui.tsx",
-    "gui/plugin.toml",
+    "gui/accounts.js",
     "gui/init.js",
+    "gui/plugin.toml",
     "gui/style.js",
+    "lib/accounts.mjs",
     "lib/providers.mjs",
     "lib/time.mjs",
+    "live.mjs",
     "readings.mjs",
     "refresh.mjs",
-    "live.mjs",
+    "rpc.js",
+    "server.js",
+    "service.mjs",
+    "tui.tsx",
     "view.mjs"
   ],
   "scripts": {
