@@ -1,63 +1,69 @@
 # OpenCode Quota Sidebar
 
-See how much GitHub Copilot, Cursor and ChatGPT Codex usage you have left without leaving OpenCode. The same panel works in the terminal and in OpenCode Desktop.
+Check your remaining GitHub Copilot, Cursor and ChatGPT Codex usage in the OpenCode terminal or Desktop sidebar. Switch a Copilot or Cursor account without losing sight of the other balances.
 
-```text
-▼ Quota left                          14:32
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lazyalex616/opencode-quota-sidebar/main/docs/sidebar-dark.png">
+    <img src="https://raw.githubusercontent.com/lazyalex616/opencode-quota-sidebar/main/docs/sidebar-light.png" width="322" alt="OpenCode Desktop quota sidebar showing 72% of Copilot credits and 45% of Cursor usage left, plus separate five-hour and seven-day Codex limits">
+  </picture>
+  <br>
+  <em>OpenCode Desktop 2.6.4, captured with sample balances.</em>
+</p>
 
-  Copilot                             72.00%
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━──────────
-  280 / 1,000 AI credits        Resets in 6d
-
-  Cursor                              45.00%
-  ━━━━━━━━━━━━━━━━────────────────────
-  $11.00 / $20.00               Resets in 6d
-
-  OpenAI · 5h                         84.00%
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━──────
-  Resets in 3h
-  OpenAI · 7d                         39.00%
-  ━━━━━━━━━━━━━━──────────────────────
-  Resets in 4d
-```
-
-Example with illustrative numbers. Bars show **remaining** quota. Amounts below the bars show **used / total**. Collapse the panel to see one percentage per connected provider. For Codex this is the lowest remaining percentage across its windows.
+The bars show **what’s left**. The amounts below them show **used / total**. In the example above, the five-hour Codex window has 84% left, but the weekly window has just 39%. Collapse the panel and you’ll see 39%, the tighter limit.
 
 ## Install
 
-Use OpenCode 2.6.4 or a compatible 2.x host. OpenCode 1.x is unsupported. The npm scope is part of the package name.
+Use OpenCode 2.6.4 or a compatible 2.x host. Include the npm scope in the package name.
 
 ```sh
-opencode plugin add @doomsday616/opencode-quota-sidebar@0.1.0
+opencode plugin add @doomsday616/opencode-quota-sidebar@0.2.0
 ```
 
-Open a new session view. On Desktop, review the plugin approval prompt for the server RPC capability. If you already have a local copy named `quota-sidebar`, use one copy at a time.
+If you pinned an older version, replace that entry in your OpenCode configuration. Keep only one copy of the sidebar enabled. Open a session and approve the Desktop plugin’s server RPC capability if prompted.
 
-You can also download the [release archive](https://github.com/lazyalex616/opencode-quota-sidebar/releases), extract the package into a permanent folder and add that folder to the `plugins` list in your OpenCode configuration. Point to the folder containing `package.json`.
+You can also download the [release archive](https://github.com/lazyalex616/opencode-quota-sidebar/releases/latest), extract it and add the folder containing `package.json` to the `plugins` list.
 
-## Use
+## Language
 
-Connect an account in OpenCode. The panel hides providers without a saved OAuth connection. You can use any one of these providers on its own.
+Desktop follows the app language, including changes made while a window is open. The terminal follows the system locale. Chinese locales use Simplified Chinese. Other locales use English.
 
-| Provider | What the panel reads |
+| Command | Effect |
 | --- | --- |
-| GitHub Copilot | GitHub.com premium interactions and AI credits |
-| Cursor | The active account's personal allowance, including its selected team context when available. Team pools and on-demand spending are excluded. Requires a provider that registers the `cursor` integration. |
-| OpenAI | ChatGPT Codex usage windows, separate from API billing |
+| `/quota-language en` | Use English |
+| `/quota-language zh` | Use Simplified Chinese |
+| `/quota-language auto` | Follow the app or system again |
 
-Click **Quota left** to collapse or expand. Use `/quota` to refresh. Change accounts in OpenCode as usual. During a switch, only the affected card shows a loading indicator. Late replies for the previous login are discarded.
+Desktop and the terminal remember their choices separately. Switching languages uses the current readings and leaves your accounts alone.
 
-While a client is connected, the server checks once a minute for readings at least three minutes old. Copilot responses and Codex rate-limit events can update the panel sooner. Cursor gets a delayed refresh after model activity. A failed refresh may leave an older reading marked with its age when the account and reset window still match.
+## Accounts and usage
 
-## Privacy and limitations
+Connect any of the following accounts in OpenCode. The sidebar shows only supported OAuth connections.
 
-The server asks OpenCode for the active OAuth connection of each supported integration. It sends each login only to its corresponding usage endpoint on `api.github.com`, `cursor.com` or `chatgpt.com`. The clients receive display values over the `quota` RPC. The plugin has no analytics, account store or cross-device synchronization.
+| Provider | What the panel shows |
+| --- | --- |
+| GitHub Copilot | Premium interactions and AI credits for GitHub.com accounts |
+| Cursor | Your personal allowance in the selected team context, excluding team pools and on-demand spending. Requires a provider that registers the `cursor` integration. |
+| OpenAI | Each Codex usage window on your ChatGPT plan, with its own reset countdown |
 
-These services can change their usage responses. If a card is unavailable, check the active account and its plan, then run `/quota`. Please strip account information and tokens from bug reports.
+Click **Quota left** to collapse the panel. Use `/quota` to refresh. While the sidebar has a client, the server checks once a minute for readings at least three minutes old. Copilot replies and Codex rate-limit events can update the display sooner. Cursor gets a delayed refresh after model activity.
+
+Click **Copilot** or **Cursor**, or run `/quota-copilot` or `/quota-cursor`, to compare saved accounts. Selecting a different row changes OpenCode’s active connection on this device. Only that card shows a loading indicator. Late responses for the previous account are discarded.
+
+Right-click a Copilot row on Desktop to give it a local alias or pause checks for an inactive account. In the terminal, use **Ctrl+E** to rename, **Ctrl+T** to pause or resume and **Ctrl+R** to refresh. An alias changes the sidebar label only. Use `/quota-names` to show or hide account names on the cards.
+
+## Privacy and troubleshooting
+
+The plugin asks OpenCode to resolve saved OAuth connections. The sidebar reads the active accounts. Opening a picker also checks eligible, unpaused accounts for that provider. Requests go to the corresponding usage endpoint on `api.github.com`, `cursor.com` or `chatgpt.com`. The plugin stores aliases and pause preferences in OpenCode’s local plugin storage.
+
+Account labels and balances can travel to connected clients over the quota RPC even when names are hidden on screen. Credentials stay out of RPC responses. Close account pickers and check screenshots for personal information before sharing them.
+
+If a refresh fails, a previous balance may remain visible with its age while the account and reset window still match. Check the active sign-in and run `/quota` to retry.
 
 ## Development
 
-Run `node --test` with Node.js 24 or newer. The tests use synthetic data and require no accounts. OpenCode supplies the terminal and Desktop UI modules. No install step is needed to run the tests.
+Run `node --test` with Node.js 24 or newer. To exercise the terminal language commands, run `bun test ./checks/terminal.bun.ts`. Tests use synthetic accounts. OpenCode supplies the UI modules.
 
 ## Credits
 

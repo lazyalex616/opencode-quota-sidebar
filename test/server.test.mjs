@@ -13,7 +13,7 @@ const token = ["a", Buffer.from('{"sub":"example"}').toString("base64url"), "b"]
 const limits = { account_id: account, rate_limit: { primary_window: { used_percent: 30 } } };
 const premium = n => Response.json({ quota_snapshots: { premium_interactions: { percent_remaining: n } } });
 
-async function host(t) {
+async function host(t, identities = []) {
   const events = new EventEmitter();
   const updates = [];
   const hooks = {};
@@ -38,11 +38,11 @@ async function host(t) {
   let rpc;
   const dispose = await plugin.setup({
     integration: { connection: {
-      async active(id) { return logins[id] && { id, type: "credential", method: "oauth" }; },
+      async active(id) { return logins[id] && { id, type: "credential", method: "oauth", experimental: identities.includes(id) ? { identity: "external" } : undefined }; },
       async resolve(connection) { return logins[connection.id]; },
     } },
     rpc: { async register(definition, methods) {
-      assert.deepEqual(Object.keys(definition.methods), ["view", "refresh"]);
+      assert.deepEqual(Object.keys(definition.methods), ["view", "refresh", "accounts", "select", "edit"]);
       rpc = methods;
       return { events: { async emit(_, value) { updates.push(value); } }, async dispose() {} };
     } },
@@ -58,7 +58,7 @@ async function host(t) {
   };
   await rpc.view();
   await tick();
-  return { logins, replies, requests, rpc, hooks, switchTo, updates, last: () => updates.at(-1) };
+  return { logins, replies, requests, rpc, hooks, switchTo, updates, events, last: () => updates.at(-1) };
 }
 
 test("a slow Copilot response cannot overwrite a newer account or blank other providers", async t => {
@@ -130,4 +130,32 @@ test("a stale number never crosses a provider account, denial or reset", () => {
 test("Cursor turn polling has a minimum gap and a bounded delay", () => {
   assert.equal(nextReadAt({ now: 100_000, lastRead: 99_000 }), 159_000);
   assert.equal(nextReadAt({ now: 200_000, first: 90_000 }), 210_000);
+});
+
+test("shared logins are skipped and names never come from a request", async t => {
+  const { requests, last, rpc } = await host(t, ["github-copilot", "openai"]);
+  assert.deepEqual(requests, ["cursor.com"]);
+  assert.deepEqual(last().providers.map(card => card.key), ["cursor"]);
+  assert.equal((await rpc.select({ provider: "cursor", id: "native-id" })).ok, false);
+  assert.equal((await rpc.accounts({ provider: "openai" })).ok, false);
+  assert.equal((await rpc.edit({ provider: "copilot", action: "select", id: "123" })).ok, false);
+});
+
+test("rotation retires live reply bindings without starting a refresh loop", async t => {
+  const { hooks, requests, events, last } = await host(t);
+  const emit = async credentialID => {
+    events.emit("update", { type: "credential.updated", data: { integrationID: "github-copilot", credentialID } });
+    await tick();
+  };
+  const reply = n => hooks["http.response"]({
+    request: { headers: new Headers({ authorization: "Bearer fixture-a" }) },
+    response: { headers: new Headers({ "x-quota-snapshot-premium_interactions": "ent=100&rem=" + n + "&totRem=" + n }) },
+  });
+  await emit("unrelated");
+  reply(38);
+  assert.equal(last().providers[0].meters[0].percent, 38);
+  await emit("github-copilot");
+  reply(10);
+  assert.equal(last().providers[0].meters[0].percent, 38);
+  assert.equal(requests.length, 3);
 });

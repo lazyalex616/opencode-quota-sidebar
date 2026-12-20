@@ -1,3 +1,5 @@
+import { resetCountdown } from "./lib/time.mjs";
+
 export const TITLES = { copilot: "Copilot", cursor: "Cursor", openai: "OpenAI" };
 export const PROVIDERS = Object.keys(TITLES);
 
@@ -5,36 +7,58 @@ const credits = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 export function amountLine({ used, total, unit, unlimited }) {
-  if (unlimited || !unit || !Number.isFinite(total)) return "";
+  if (unlimited || !unit || (!Number.isFinite(total) && !Number.isFinite(used))) return "";
   const format = unit === "USD" ? dollars : credits;
-  const amount = n => Number.isFinite(n) ? format.format(n) : "—";
+  const amount = n => Number.isFinite(n) ? format.format(n) : "-";
   return `${amount(used)} / ${amount(total)}${unit === "AI Credits" ? " AI credits" : ""}`;
 }
 
-// Partial responses must leave other providers untouched. An unavailable
-// reading can only reuse a known matching account within its current window.
+export function meterTitle(key, reading, now) {
+  const left = resetCountdown(reading, now);
+  return left ? `${TITLES[key]} · ${left}` : TITLES[key];
+}
+
+// A window's duration is not the time left until it resets.
+export function resetLine({ period, resetText }) {
+  if (!resetText && !period) return "";
+  const label = period?.endsWith("额度") ? period : `${period ?? ""}额度`;
+  return `${label}重置  ${resetText ?? "未知"}`;
+}
+
+// Progress frames may omit providers. Reuse a failed reading only for a known
+// matching account; a block, account change or whole-reader error clears it.
 export function mergeReadings(previous, next, now = Date.now()) {
   if (next.error) return next;
-  const merged = previous?.error ? {} : { ...previous };
+  const merged = {};
   for (const k of PROVIDERS) {
     const fresh = next[k];
-    if (!fresh) continue;
-    const old = merged[k];
-    const same = fresh.accountKey && old?.accountKey === fresh.accountKey;
-    const keep = fresh.error && same && !fresh.blocked && !old.error &&
-      !(old.windows ?? [old]).some(w => Number.isFinite(w.resetMs) && w.resetMs <= now);
-    merged[k] = keep ? { ...old, stale: true } : fresh;
+    const old = previous?.error ? undefined : previous?.[k];
+    if (!fresh) merged[k] = old;
+    else if (fresh.error) {
+      const same = fresh.accountKey && old?.accountKey === fresh.accountKey;
+      const keep = same && !fresh.blocked && !old.error && !(old.windows ?? [old])
+        .some(w => Number.isFinite(w.resetMs) && w.resetMs <= now);
+      merged[k] = keep ? {
+        ...old, stale: true, staleError: fresh.error, displayName: fresh.displayName ?? old.displayName,
+        expiresAt: fresh.expiresAt, expiresText: fresh.expiresText,
+      } : fresh;
+    } else merged[k] = { ...fresh, readAt: fresh.readAt ?? now };
   }
   return merged;
 }
 
-export function collapsedSummary(data, span) {
-  const items = PROVIDERS.filter(k => !data[k]?.disconnected).map(key => {
-    const r = data[key];
-    if (r?.switching || !r) return span("…", "muted");
-    if (r.blocked || r.error) return span("—", r.blocked ? "muted" : "danger");
-    if (r.stale) return span(`~${r.percentText}`, "warning");
-    return span(r.percentText ?? "—", r.tone);
+// Keep the marker on the affected provider, including multi-window OpenAI.
+// Tight separators leave room for three "旧100.00%" values in the sidebar.
+export function collapsedSummary(data, span, en = false) {
+  if (data.error) return en ? "· Unavailable" : "· 读取失败";
+  const items = PROVIDERS.filter(key => !data[key]?.disconnected).map(key => {
+    const reading = data[key];
+    if (reading?.switching) return span(en ? "…" : "加载中…", "muted");
+    if (reading?.blocked || !reading) return span("-", "muted");
+    if (reading.error) return span(en ? "!" : "失败", "danger");
+    if (reading.stale) return span(`${en ? "~" : "旧"}${reading.percentText}`, "warning");
+    return span(reading.percentText ?? "-", reading.tone);
   });
-  return ["(", ...items.flatMap((item, i) => i === 0 ? [item] : [" / ", item]), ")"];
+  const separator = PROVIDERS.some(key => data[key]?.stale) ? "/" : " / ";
+  return ["(", ...items.flatMap((item, i) => i === 0 ? [item] : [separator, item]), ")"];
 }
