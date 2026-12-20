@@ -1,0 +1,51 @@
+{
+  "name": "@doomsday616/opencode-quota-sidebar",
+  "version": "0.1.0",
+  "description": "Remaining GitHub Copilot, Cursor and Codex quota in the OpenCode 2 terminal and Desktop sidebar",
+  "license": "MIT",
+  "type": "module",
+  "author": "lazyalex616",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "quota",
+    "cursor",
+    "copilot",
+    "codex"
+  ],
+  "exports": {
+    ".": "./server.js",
+    "./server": "./server.js",
+    "./tui": "./tui.tsx",
+    "./rpc": "./rpc.js",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "server.js",
+    "rpc.js",
+    "tui.tsx",
+    "gui/plugin.toml",
+    "gui/init.js",
+    "gui/style.js",
+    "lib/providers.mjs",
+    "lib/time.mjs",
+    "readings.mjs",
+    "refresh.mjs",
+    "live.mjs",
+    "view.mjs"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lazyalex616/opencode-quota-sidebar.git"
+  },
+  "homepage": "https://github.com/lazyalex616/opencode-quota-sidebar#readme",
+  "bugs": {
+    "url": "https://github.com/lazyalex616/opencode-quota-sidebar/issues"
+  }
+}
